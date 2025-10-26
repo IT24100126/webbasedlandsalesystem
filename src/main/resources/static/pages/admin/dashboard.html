@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 48px;
+            font-weight: 700;
+            color: #6366f1;
+            margin-bottom: 10px;
+        }
+        .stat-label {
+            color: #6b7280;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 25px;
+        }
+        .dashboard-card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+            cursor: pointer;
+            text-align: center;
+        }
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 30px rgba(99, 102, 241, 0.3);
+        }
+        .dashboard-card h3 {
+            color: #6366f1;
+            margin-bottom: 15px;
+            font-size: 22px;
+        }
+        .dashboard-card p {
+            color: #6b7280;
+            font-size: 14px;
+        }
+        .welcome-section {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 16px;
+            margin-bottom: 30px;
+        }
+        .welcome-section h2 {
+            color: #1f2937;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <h1>Admin Dashboard</h1>
+    <button onclick="logout()" class="btn-secondary">Logout</button>
+</nav>
+
+<div class="container">
+    <div class="welcome-section">
+        <h2>Admin Overview</h2>
+        <p>Manage and monitor the Land Sale Management System</p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-number" id="totalUsers">0</div>
+            <div class="stat-label">Total Users</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="activeLands">0</div>
+            <div class="stat-label">Pending Lands</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="pendingAppointments">0</div>
+            <div class="stat-label">Pending Appointments</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="dashboard-card" onclick="window.location.href='/pages/user/admin-users.html'">
+            <h3>👥 User Management</h3>
+            <p>Manage all platform users</p>
+        </div>
+
+        <div class="dashboard-card" onclick="window.location.href='/pages/land/admin-lands.html'">
+            <h3>🏞️ Land Approvals</h3>
+            <p>Review and approve land listings</p>
+        </div>
+
+        <div class="dashboard-card" onclick="window.location.href='/pages/appointment/admin-appointments.html'">
+            <h3>📅 Appointments</h3>
+            <p>Manage appointment requests</p>
+        </div>
+
+        <div class="dashboard-card" onclick="window.location.href='/pages/document/admin-documents.html'">
+            <h3>📄 Documents</h3>
+            <p>Verify documents and manage access requests</p>
+        </div>
+
+        <div class="dashboard-card" onclick="window.location.href='/pages/review/admin-reviews.html'">
+            <h3>⭐ Reviews</h3>
+            <p>Moderate user reviews</p>
+        </div>
+
+        <div class="dashboard-card" onclick="window.location.href='/pages/promotion/admin-promotions.html'">
+            <h3>🎯 Promotions</h3>
+            <p>Review and manage promotional offers</p>
+        </div>
+    </div>
+</div>
+
+<script src="/js/shared/config.js"></script>
+<script src="/js/shared/api.js"></script>
+<script src="/js/shared/auth.js"></script>
+<script>
+    requireAdmin();
+
+    // Load statistics
+    async function loadStats() {
+        try {
+            // Load users
+            const users = await UserAPI.getAllUsers();
+            document.getElementById('totalUsers').textContent = users.length;
+
+            // Load land listings
+            const landResponse = await fetch('/api/listings');
+            if (landResponse.ok) {
+                const lands = await landResponse.json();
+                const pendingLands = lands.filter(l => l.status === 'pending_approval');
+                document.getElementById('activeLands').textContent = pendingLands.length;
+            }
+
+            // Load appointments
+            const appointmentResponse = await fetch('/api/appointments/pending');
+            if (appointmentResponse.ok) {
+                const appointments = await appointmentResponse.json();
+                document.getElementById('pendingAppointments').textContent = appointments.length;
+            }
+        } catch (error) {
+            console.error('Failed to load stats:', error);
+        }
+    }
+
+    loadStats();
+</script>
+</body>
+</html>

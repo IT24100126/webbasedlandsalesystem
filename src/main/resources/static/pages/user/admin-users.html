@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management - Admin</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <h1>Admin Panel</h1>
+    <div>
+        <button onclick="window.location.href='/pages/admin/dashboard.html'" class="btn-secondary" style="margin-right: 10px;">Dashboard</button>
+        <button onclick="logout()" class="btn-secondary">Logout</button>
+    </div>
+</nav>
+
+<div class="container">
+    <h2 style="color: white; margin: 20px 0;">User Management</h2>
+
+    <div id="loading">Loading users...</div>
+    <div id="error-message" class="error"></div>
+
+    <table id="usersTable" class="data-table" style="display: none;">
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Verified</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody id="usersTableBody">
+        </tbody>
+    </table>
+</div>
+
+<script src="/js/shared/config.js"></script>
+<script src="/js/shared/api.js"></script>
+<script src="/js/shared/auth.js"></script>
+<script src="/js/user/admin-users.js"></script>
+</body>
+</html>

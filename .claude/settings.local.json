@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn clean install:*)",
+      "Bash(./mvnw.cmd clean install:*)",
+      "Bash(./mvnw.cmd compile:*)",
+      "Bash(./mvnw.cmd clean compile:*)",
+      "Bash(.mvnw.cmd clean compile:*)",
+      "Bash(cmd //c mvnw.cmd:*)",
+      "Bash(cat:*)",
+      "Bash(for file in src/main/resources/static/pages/appointment/buyer-appointments.html src/main/resources/static/pages/appointment/seller-appointments.html src/main/resources/static/pages/document/buyer-documents.html src/main/resources/static/pages/review/seller-reviews.html)",
+      "Bash(do echo \"=== $file ===\")",
+      "Bash(done)",
+      "Bash(for file in \"seller-appointments.html\" \"buyer-appointments.html\")",
+      "Bash(do grep -n \"^    <script>\" \"src/main/resources/static/pages/appointment/$file\")",
+      "Bash(for:*)",
+      "Bash(find:*)",
+      "Bash(mvn clean compile:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

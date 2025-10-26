@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buyer Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 25px;
+      margin-top: 30px;
+    }
+    .dashboard-card {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 30px;
+      border-radius: 16px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+      transition: all 0.3s;
+      cursor: pointer;
+      text-align: center;
+    }
+    .dashboard-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 12px 30px rgba(99, 102, 241, 0.3);
+    }
+    .dashboard-card h3 {
+      color: #6366f1;
+      margin-bottom: 15px;
+      font-size: 22px;
+    }
+    .dashboard-card p {
+      color: #6b7280;
+      font-size: 14px;
+    }
+    .welcome-section {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 30px;
+      border-radius: 16px;
+      margin-bottom: 30px;
+    }
+    .welcome-section h2 {
+      color: #1f2937;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <h1>Buyer Dashboard</h1>
+  <div>
+    <button onclick="window.location.href='/pages/user/profile.html'" class="btn-secondary" style="margin-right: 10px;">Profile</button>
+    <button onclick="logout()" class="btn-secondary">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="welcome-section">
+    <h2>Welcome, <span id="buyerName"></span>!</h2>
+    <p>Find your perfect land and manage your property journey</p>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="dashboard-card" onclick="window.location.href='/pages/land/search-lands.html'">
+      <h3>🔍 Search Lands</h3>
+      <p>Browse and filter available properties</p>
+    </div>
+
+    <div class="dashboard-card" onclick="window.location.href='/pages/appointment/buyer-appointments.html'">
+      <h3>📅 My Appointments</h3>
+      <p>View and manage your appointment requests</p>
+    </div>
+
+    <div class="dashboard-card" onclick="window.location.href='/pages/document/buyer-documents.html'">
+      <h3>📄 Documents</h3>
+      <p>Request access to property documents</p>
+    </div>
+
+    <div class="dashboard-card" onclick="window.location.href='/pages/promotion/view-promotions.html'">
+      <h3>🎯 Promotions</h3>
+      <p>View available offers and deals</p>
+    </div>
+
+    <div class="dashboard-card" onclick="window.location.href='/pages/review/my-reviews.html'">
+      <h3>⭐ My Reviews</h3>
+      <p>Write and manage property reviews</p>
+    </div>
+
+    <div class="dashboard-card" onclick="window.location.href='/pages/user/profile.html'">
+      <h3>⚙️ Profile Settings</h3>
+      <p>Update your account information</p>
+    </div>
+  </div>
+</div>
+
+<script src="/js/shared/auth.js"></script>
+<script>
+  requireAuth();
+  const user = getCurrentUser();
+  if (user.role !== 'BUYER') {
+    alert('Access denied');
+    logout();
+  }
+  document.getElementById('buyerName').textContent = user.firstName;
+</script>
+</body>
+</html>

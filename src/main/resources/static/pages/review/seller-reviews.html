@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property Reviews - LandMarkt</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .review-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold text-indigo-700">
+                    Property Reviews
+                </h1>
+                <p class="text-gray-600 mt-2">View reviews for your listings</p>
+            </div>
+            <button onclick="window.location.href='/pages/seller/dashboard.html'" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300">
+                ← Back to Dashboard
+            </button>
+        </header>
+
+        <div id="connectionStatus" class="mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-blue-100 text-blue-800">
+            Checking connection to Spring Boot server...
+        </div>
+
+        <div id="messageContainer" class="fixed top-4 right-4 z-50"></div>
+
+        <!-- Listing Selector -->
+        <div class="mb-6 bg-white rounded-lg shadow-md p-4">
+            <label for="listingSelect" class="block text-sm font-medium text-gray-700 mb-2">Select Your Listing</label>
+            <select id="listingSelect" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                <option value="">Select a listing...</option>
+            </select>
+        </div>
+
+        <div id="reviewsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Reviews will be injected here -->
+        </div>
+
+        <div id="loadingSpinner" class="hidden text-center py-12">
+            <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full" role="status">
+                <span class="sr-only">Loading...</span>
+            </div>
+            <p class="text-gray-500 mt-2">Loading reviews...</p>
+        </div>
+
+        <div id="emptyState" class="hidden text-center py-12 bg-white rounded-xl shadow-md">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path>
+            </svg>
+            <h3 class="mt-2 text-sm font-medium text-gray-900">No reviews yet</h3>
+            <p class="mt-1 text-sm text-gray-500">No reviews for this listing.</p>
+        </div>
+
+        <div id="selectPrompt" class="text-center py-12 bg-white rounded-xl shadow-md">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+            </svg>
+            <h3 class="mt-2 text-sm font-medium text-gray-900">Select a listing</h3>
+            <p class="mt-1 text-sm text-gray-500">Choose a listing to view its reviews.</p>
+        </div>
+    </div>
+
+    <script src="/js/shared/config.js"></script>
+    <script src="/js/shared/api.js"></script>
+    <script src="/js/shared/auth.js"></script>
+    <script>
+        // Immediately check authentication (synchronous)
+        if (!sessionStorage.getItem('currentUser')) {
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not authenticated');
+        }
+
+        const currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+
+        if (!currentUser || currentUser.role !== 'SELLER') {
+            alert('Access denied. Seller only.');
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not seller');
+        }
+
+        // Use API_BASE_URL from config.js
+
+        // Toast notification
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `p-4 rounded-lg shadow-lg text-white ${type === 'success' ? 'bg-green-500' : 'bg-red-500'} mb-2`;
+            toast.textContent = message;
+            document.getElementById('messageContainer').appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Check connection
+        async function checkConnection() {
+            const status = document.getElementById('connectionStatus');
+            try {
+                const response = await fetch(`${API_BASE_URL}/reviews`);
+                if (response.ok) {
+                    status.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-green-100 text-green-800';
+                    status.textContent = '✓ Connected to Spring Boot server';
+                } else {
+                    throw new Error('Server returned error');
+                }
+            } catch (error) {
+                status.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-red-100 text-red-800';
+                status.textContent = '✗ Cannot connect to Spring Boot server. Please start the server.';
+            }
+        }
+
+        // Load seller's listings
+        async function loadListings() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/listings/my?sellerId=${currentUser.userId}`);
+                if (!response.ok) throw new Error('Failed to load listings');
+
+                const listings = await response.json();
+                const select = document.getElementById('listingSelect');
+
+                listings.forEach(listing => {
+                    const option = document.createElement('option');
+                    option.value = listing.id;
+                    option.textContent = `ID: ${listing.id} - ${listing.address || listing.landType}`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                showToast('Failed to load listings: ' + error.message, 'error');
+            }
+        }
+
+        // Load reviews for selected listing
+        document.getElementById('listingSelect').addEventListener('change', async (e) => {
+            const listingId = e.target.value;
+            if (!listingId) {
+                document.getElementById('reviewsContainer').classList.add('hidden');
+                document.getElementById('emptyState').classList.add('hidden');
+                document.getElementById('selectPrompt').classList.remove('hidden');
+                return;
+            }
+
+            document.getElementById('selectPrompt').classList.add('hidden');
+            const container = document.getElementById('reviewsContainer');
+            const loading = document.getElementById('loadingSpinner');
+            const empty = document.getElementById('emptyState');
+
+            loading.classList.remove('hidden');
+            container.innerHTML = '';
+            container.classList.remove('hidden');
+            empty.classList.add('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/reviews/listing/${listingId}`);
+                if (!response.ok) throw new Error('Failed to load reviews');
+
+                const reviews = await response.json();
+                loading.classList.add('hidden');
+
+                if (reviews.length === 0) {
+                    empty.classList.remove('hidden');
+                    return;
+                }
+
+                reviews.forEach(review => {
+                    const card = createReviewCard(review);
+                    container.appendChild(card);
+                });
+            } catch (error) {
+                loading.classList.add('hidden');
+                showToast('Failed to load reviews: ' + error.message, 'error');
+            }
+        });
+
+        // Create review card
+        function createReviewCard(review) {
+            const card = document.createElement('div');
+            card.className = 'review-card bg-white rounded-xl shadow-md p-5 transition-all duration-200';
+
+            const statusColors = {
+                'PENDING': 'bg-yellow-100 text-yellow-800',
+                'APPROVED': 'bg-green-100 text-green-800',
+                'REJECTED': 'bg-red-100 text-red-800',
+                'FLAGGED': 'bg-orange-100 text-orange-800'
+            };
+
+            const stars = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex-1">
+                        <h3 class="font-bold text-lg text-gray-800">${review.reviewer.fullName || review.reviewer.email}</h3>
+                        <p class="text-yellow-500 text-lg">${stars}</p>
+                    </div>
+                    <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusColors[review.status]}">
+                        ${review.status}
+                    </span>
+                </div>
+
+                <div class="text-sm text-gray-600 mb-3">
+                    <p class="mb-2">${review.comment}</p>
+                    <p>Posted: ${new Date(review.createdAt).toLocaleDateString()}</p>
+                </div>
+
+                ${review.status === 'REJECTED' && review.rejectionReason ? `
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-2">
+                        <p class="text-xs text-red-700"><strong>Moderation Note:</strong></p>
+                        <p class="text-xs text-red-600">${review.rejectionReason}</p>
+                    </div>
+                ` : ''}
+
+                ${review.status === 'FLAGGED' && review.rejectionReason ? `
+                    <div class="bg-orange-50 border border-orange-200 rounded-lg p-2">
+                        <p class="text-xs text-orange-700"><strong>Flagged:</strong></p>
+                        <p class="text-xs text-orange-600">${review.rejectionReason}</p>
+                    </div>
+                ` : ''}
+            `;
+
+            return card;
+        }
+
+        // Initialize
+        checkConnection();
+        loadListings();
+    </script>
+</body>
+</html>

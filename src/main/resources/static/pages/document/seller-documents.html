@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Documents - LandMarkt</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .document-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold text-indigo-700">
+                    My Documents
+                </h1>
+                <p class="text-gray-600 mt-2">Manage your property documents</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="window.location.href='/pages/seller/dashboard.html'" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300">
+                    ← Back to Dashboard
+                </button>
+                <button id="uploadDocBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300 transform hover:scale-105">
+                    + Upload Document
+                </button>
+            </div>
+        </header>
+
+        <div id="connectionStatus" class="mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-blue-100 text-blue-800">
+            Checking connection to Spring Boot server...
+        </div>
+
+        <div id="messageContainer" class="fixed top-4 right-4 z-50"></div>
+
+        <div id="documentsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Documents will be injected here -->
+        </div>
+
+        <div id="loadingSpinner" class="hidden text-center py-12">
+            <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full" role="status">
+                <span class="sr-only">Loading...</span>
+            </div>
+            <p class="text-gray-500 mt-2">Fetching documents...</p>
+        </div>
+
+        <div id="emptyState" class="hidden text-center py-12 bg-white rounded-xl shadow-md">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+            </svg>
+            <h3 class="mt-2 text-sm font-medium text-gray-900">No documents found</h3>
+            <p class="mt-1 text-sm text-gray-500">Upload your first property document.</p>
+        </div>
+    </div>
+
+    <!-- Upload Modal -->
+    <div id="uploadModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto z-50 transition-opacity duration-300">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 transform transition-all duration-300 scale-95 opacity-0" id="uploadModalContent">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800">Upload Document</h2>
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <div class="mb-4">
+                        <label for="propertyId" class="block text-sm font-medium text-gray-700">Property ID</label>
+                        <input type="number" id="propertyId" name="propertyId" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="documentFile" class="block text-sm font-medium text-gray-700">Choose File</label>
+                        <input type="file" id="documentFile" name="file" required class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                        <p class="mt-1 text-xs text-gray-500">Accepted formats: PDF, DOC, DOCX, JPG, PNG (Max 10MB)</p>
+                    </div>
+
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" id="cancelUpload" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Cancel
+                        </button>
+                        <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Upload
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Update Name Modal -->
+    <div id="updateModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto z-50 transition-opacity duration-300">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 transform transition-all duration-300 scale-95 opacity-0" id="updateModalContent">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800">Update Document Name</h2>
+                <form id="updateForm">
+                    <input type="hidden" id="updateDocId">
+                    <div class="mb-4">
+                        <label for="newFileName" class="block text-sm font-medium text-gray-700">New File Name</label>
+                        <input type="text" id="newFileName" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                    </div>
+
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" id="cancelUpdate" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Cancel
+                        </button>
+                        <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Update
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/shared/config.js"></script>
+    <script src="/js/shared/api.js"></script>
+    <script src="/js/shared/auth.js"></script>
+    <script>
+        // Immediately check authentication (synchronous)
+        if (!sessionStorage.getItem('currentUser')) {
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not authenticated');
+        }
+
+        const currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+
+        if (!currentUser || currentUser.role !== 'SELLER') {
+            alert('Access denied. Seller only.');
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not seller');
+        }
+
+        // Use API_BASE_URL from config.js
+
+        // Toast notification
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `p-4 rounded-lg shadow-lg text-white ${type === 'success' ? 'bg-green-500' : 'bg-red-500'} mb-2`;
+            toast.textContent = message;
+            document.getElementById('messageContainer').appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Check connection
+        async function checkConnection() {
+            const status = document.getElementById('connectionStatus');
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents`);
+                if (response.ok) {
+                    status.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-green-100 text-green-800';
+                    status.textContent = '✓ Connected to Spring Boot server';
+                } else {
+                    throw new Error('Server returned error');
+                }
+            } catch (error) {
+                status.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-red-100 text-red-800';
+                status.textContent = '✗ Cannot connect to Spring Boot server. Please start the server.';
+            }
+        }
+
+        // Load documents
+        async function loadDocuments() {
+            const container = document.getElementById('documentsContainer');
+            const loading = document.getElementById('loadingSpinner');
+            const empty = document.getElementById('emptyState');
+
+            loading.classList.remove('hidden');
+            container.innerHTML = '';
+            empty.classList.add('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents/seller?email=${currentUser.email}`);
+                if (!response.ok) throw new Error('Failed to load documents');
+
+                const documents = await response.json();
+                loading.classList.add('hidden');
+
+                if (documents.length === 0) {
+                    empty.classList.remove('hidden');
+                    return;
+                }
+
+                documents.forEach(doc => {
+                    const card = createDocumentCard(doc);
+                    container.appendChild(card);
+                });
+            } catch (error) {
+                loading.classList.add('hidden');
+                showToast('Failed to load documents: ' + error.message, 'error');
+            }
+        }
+
+        // Create document card
+        function createDocumentCard(doc) {
+            const card = document.createElement('div');
+            card.className = 'document-card bg-white rounded-xl shadow-md p-5 transition-all duration-200';
+
+            const statusColors = {
+                'PENDING': 'bg-yellow-100 text-yellow-800',
+                'VERIFIED': 'bg-green-100 text-green-800',
+                'REJECTED': 'bg-red-100 text-red-800'
+            };
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex-1">
+                        <h3 class="font-bold text-lg text-gray-800 truncate">${doc.fileName}</h3>
+                        <p class="text-sm text-gray-500">Property ID: ${doc.propertyId}</p>
+                    </div>
+                    <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusColors[doc.status] || 'bg-gray-100 text-gray-800'}">
+                        ${doc.status}
+                    </span>
+                </div>
+
+                <div class="text-sm text-gray-600 mb-3">
+                    <p>Type: ${doc.fileType || 'N/A'}</p>
+                    <p>Uploaded: ${new Date(doc.createdAt).toLocaleDateString()}</p>
+                </div>
+
+                ${doc.status === 'REJECTED' && doc.rejectionReason ? `
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-2 mb-3">
+                        <p class="text-xs text-red-700"><strong>Rejection Reason:</strong></p>
+                        <p class="text-xs text-red-600">${doc.rejectionReason}</p>
+                    </div>
+                ` : ''}
+
+                <div class="flex gap-2 mt-4">
+                    <button onclick="downloadDocument(${doc.id})" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">
+                        Download
+                    </button>
+                    <button onclick="openUpdateModal(${doc.id}, '${doc.fileName}')" class="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">
+                        Rename
+                    </button>
+                    <button onclick="deleteDocument(${doc.id})" class="bg-red-500 hover:bg-red-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">
+                        Delete
+                    </button>
+                </div>
+            `;
+
+            return card;
+        }
+
+        // Upload modal handlers
+        document.getElementById('uploadDocBtn').addEventListener('click', () => {
+            document.getElementById('uploadModal').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('uploadModalContent').classList.remove('scale-95', 'opacity-0');
+                document.getElementById('uploadModalContent').classList.add('scale-100', 'opacity-100');
+            }, 10);
+        });
+
+        document.getElementById('cancelUpload').addEventListener('click', () => {
+            closeUploadModal();
+        });
+
+        function closeUploadModal() {
+            document.getElementById('uploadModalContent').classList.remove('scale-100', 'opacity-100');
+            document.getElementById('uploadModalContent').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                document.getElementById('uploadModal').classList.add('hidden');
+                document.getElementById('uploadForm').reset();
+            }, 300);
+        }
+
+        // Upload form submit
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formData = new FormData();
+            const propertyId = document.getElementById('propertyId').value;
+            const file = document.getElementById('documentFile').files[0];
+
+            if (!file) {
+                showToast('Please select a file', 'error');
+                return;
+            }
+
+            formData.append('propertyId', propertyId);
+            formData.append('file', file);
+            formData.append('email', currentUser.email);
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Upload failed');
+                }
+
+                showToast('Document uploaded successfully');
+                closeUploadModal();
+                loadDocuments();
+            } catch (error) {
+                showToast('Upload failed: ' + error.message, 'error');
+            }
+        });
+
+        // Update modal handlers
+        function openUpdateModal(id, currentName) {
+            document.getElementById('updateDocId').value = id;
+            document.getElementById('newFileName').value = currentName;
+            document.getElementById('updateModal').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('updateModalContent').classList.remove('scale-95', 'opacity-0');
+                document.getElementById('updateModalContent').classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        document.getElementById('cancelUpdate').addEventListener('click', () => {
+            closeUpdateModal();
+        });
+
+        function closeUpdateModal() {
+            document.getElementById('updateModalContent').classList.remove('scale-100', 'opacity-100');
+            document.getElementById('updateModalContent').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                document.getElementById('updateModal').classList.add('hidden');
+                document.getElementById('updateForm').reset();
+            }, 300);
+        }
+
+        // Update form submit
+        document.getElementById('updateForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const id = document.getElementById('updateDocId').value;
+            const newFileName = document.getElementById('newFileName').value;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents/${id}/name`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newFileName })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Update failed');
+                }
+
+                showToast('Document name updated successfully');
+                closeUpdateModal();
+                loadDocuments();
+            } catch (error) {
+                showToast('Update failed: ' + error.message, 'error');
+            }
+        });
+
+        // Download document
+        async function downloadDocument(id) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents/${id}/download?email=${currentUser.email}`);
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Download failed');
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `document_${id}`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                showToast('Document downloaded successfully');
+            } catch (error) {
+                showToast('Download failed: ' + error.message, 'error');
+            }
+        }
+
+        // Delete document
+        async function deleteDocument(id) {
+            if (!confirm('Are you sure you want to delete this document?')) return;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Delete failed');
+                }
+
+                showToast('Document deleted successfully');
+                loadDocuments();
+            } catch (error) {
+                showToast('Delete failed: ' + error.message, 'error');
+            }
+        }
+
+        // Initialize
+        checkConnection();
+        loadDocuments();
+    </script>
+</body>
+</html>

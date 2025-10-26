@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Appointments - Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold text-indigo-700">Appointment Management</h1>
+                <p class="text-gray-600 mt-2">View and manage all system appointments</p>
+            </div>
+            <button onclick="window.location.href='/pages/admin/dashboard.html'" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300">
+                ← Back to Dashboard
+            </button>
+        </header>
+
+        <!-- Stats Summary -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="text-sm text-gray-600">Total</div>
+                <div class="text-2xl font-bold text-indigo-600" id="statTotal">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="text-sm text-gray-600">Pending</div>
+                <div class="text-2xl font-bold text-yellow-600" id="statPending">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="text-sm text-gray-600">Approved</div>
+                <div class="text-2xl font-bold text-green-600" id="statApproved">0</div>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="text-sm text-gray-600">Rejected</div>
+                <div class="text-2xl font-bold text-red-600" id="statRejected">0</div>
+            </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="mb-6 flex gap-3 flex-wrap">
+            <button onclick="filterByStatus('ALL')" id="btnAll" class="px-4 py-2 rounded-lg font-medium bg-indigo-600 text-white">
+                All
+            </button>
+            <button onclick="filterByStatus('PENDING')" id="btnPending" class="px-4 py-2 rounded-lg font-medium bg-gray-200 text-gray-700 hover:bg-gray-300">
+                Pending
+            </button>
+            <button onclick="filterByStatus('APPROVED')" id="btnApproved" class="px-4 py-2 rounded-lg font-medium bg-gray-200 text-gray-700 hover:bg-gray-300">
+                Approved
+            </button>
+            <button onclick="filterByStatus('REJECTED')" id="btnRejected" class="px-4 py-2 rounded-lg font-medium bg-gray-200 text-gray-700 hover:bg-gray-300">
+                Rejected
+            </button>
+            <button onclick="filterByStatus('CANCELLED')" id="btnCancelled" class="px-4 py-2 rounded-lg font-medium bg-gray-200 text-gray-700 hover:bg-gray-300">
+                Cancelled
+            </button>
+        </div>
+
+        <!-- Connection Status -->
+        <div id="connectionStatus" class="mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-blue-100 text-blue-800">
+            Loading appointments...
+        </div>
+
+        <!-- Message Container -->
+        <div id="messageContainer" class="fixed top-4 right-4 z-50"></div>
+
+        <!-- Appointments Table -->
+        <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Buyer ID</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Land ID</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="appointmentsTableBody" class="bg-white divide-y divide-gray-200">
+                        <!-- Rows will be injected here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Loading Spinner -->
+        <div id="loadingSpinner" class="hidden text-center py-12">
+            <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full"></div>
+            <p class="text-gray-500 mt-2">Loading appointments...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden text-center py-12">
+            <h3 class="mt-2 text-sm font-medium text-gray-900">No appointments found</h3>
+        </div>
+    </div>
+
+    <script src="/js/shared/config.js"></script>
+    <script src="/js/shared/api.js"></script>
+    <script src="/js/shared/auth.js"></script>
+    <script>
+        // Immediately check authentication (synchronous)
+        if (!sessionStorage.getItem('currentUser')) {
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not authenticated');
+        }
+
+        const currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+
+        if (!currentUser || currentUser.role !== 'ADMIN') {
+            alert('Access denied. Admin only.');
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not admin');
+        }
+
+        // API_BASE_URL is already defined in config.js
+        let allAppointments = [];
+        let currentFilter = 'ALL';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchAppointments();
+        });
+
+        function showMessage(message, type = 'success') {
+            const container = document.getElementById('messageContainer');
+            const color = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+            const toast = document.createElement('div');
+            toast.innerHTML = `
+                <div class="${color} text-white px-4 py-2 rounded-lg shadow-xl mb-3 transition-opacity duration-300">
+                    ${message}
+                </div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        async function fetchAppointments() {
+            const spinner = document.getElementById('loadingSpinner');
+            const statusIndicator = document.getElementById('connectionStatus');
+
+            spinner.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/appointments`);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                allAppointments = await response.json();
+
+                statusIndicator.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-green-100 text-green-800';
+                statusIndicator.textContent = `Successfully connected. Loaded ${allAppointments.length} appointment(s).`;
+
+                updateStats();
+                displayAppointments();
+            } catch (error) {
+                console.error('Fetch error:', error);
+                statusIndicator.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-red-100 text-red-800';
+                statusIndicator.textContent = 'Failed to load appointments. Please check server status.';
+                showMessage('Failed to load appointments.', 'error');
+                spinner.classList.add('hidden');
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('statTotal').textContent = allAppointments.length;
+            document.getElementById('statPending').textContent = allAppointments.filter(a => a.status === 'PENDING').length;
+            document.getElementById('statApproved').textContent = allAppointments.filter(a => a.status === 'APPROVED').length;
+            document.getElementById('statRejected').textContent = allAppointments.filter(a => a.status === 'REJECTED').length;
+        }
+
+        function displayAppointments() {
+            const tableBody = document.getElementById('appointmentsTableBody');
+            const spinner = document.getElementById('loadingSpinner');
+            const emptyState = document.getElementById('emptyState');
+
+            let filtered = allAppointments;
+            if (currentFilter !== 'ALL') {
+                filtered = allAppointments.filter(apt => apt.status === currentFilter);
+            }
+
+            tableBody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">No appointments found</td></tr>';
+            } else {
+                filtered.forEach(appointment => {
+                    tableBody.innerHTML += createAppointmentRow(appointment);
+                });
+            }
+
+            spinner.classList.add('hidden');
+        }
+
+        function filterByStatus(status) {
+            currentFilter = status;
+
+            // Update button styles
+            ['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'].forEach(s => {
+                const btn = document.getElementById(`btn${s}`);
+                if (btn) {
+                    if (s === status || (status === 'ALL' && s === 'All')) {
+                        btn.className = 'px-4 py-2 rounded-lg font-medium bg-indigo-600 text-white';
+                    } else {
+                        btn.className = 'px-4 py-2 rounded-lg font-medium bg-gray-200 text-gray-700 hover:bg-gray-300';
+                    }
+                }
+            });
+
+            displayAppointments();
+        }
+
+        function getStatusBadge(status) {
+            const badges = {
+                'PENDING': 'bg-yellow-100 text-yellow-800',
+                'APPROVED': 'bg-green-100 text-green-800',
+                'REJECTED': 'bg-red-100 text-red-800',
+                'CANCELLED': 'bg-gray-100 text-gray-800'
+            };
+            const colorClass = badges[status] || 'bg-blue-100 text-blue-800';
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${colorClass}">${status}</span>`;
+        }
+
+        function createAppointmentRow(appointment) {
+            const date = appointment.appointmentDate ? new Date(appointment.appointmentDate).toLocaleString() : 'N/A';
+
+            return `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">#${appointment.id}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${appointment.buyerId}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${appointment.landId}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${date}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${getStatusBadge(appointment.status)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        ${appointment.status === 'PENDING' ? `
+                            <button onclick="approveAppointment(${appointment.id})" class="text-green-600 hover:text-green-900 mr-3">Approve</button>
+                            <button onclick="rejectAppointment(${appointment.id})" class="text-red-600 hover:text-red-900 mr-3">Reject</button>
+                        ` : ''}
+                        <button onclick="deleteAppointment(${appointment.id})" class="text-gray-600 hover:text-gray-900">Delete</button>
+                    </td>
+                </tr>
+            `;
+        }
+
+        async function approveAppointment(id) {
+            const notes = prompt('Enter approval notes (optional):');
+            if (notes === null) return;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/appointments/${id}/approve`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ adminNotes: notes })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to approve appointment');
+                }
+
+                showMessage('Appointment approved successfully', 'success');
+                fetchAppointments();
+            } catch (error) {
+                console.error('Approve error:', error);
+                showMessage('Failed to approve appointment', 'error');
+            }
+        }
+
+        async function rejectAppointment(id) {
+            const notes = prompt('Enter rejection reason:');
+            if (!notes) {
+                alert('Please provide a reason for rejection');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/appointments/${id}/reject`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ adminNotes: notes })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to reject appointment');
+                }
+
+                showMessage('Appointment rejected', 'success');
+                fetchAppointments();
+            } catch (error) {
+                console.error('Reject error:', error);
+                showMessage('Failed to reject appointment', 'error');
+            }
+        }
+
+        async function deleteAppointment(id) {
+            if (!confirm('Are you sure you want to delete this appointment? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/appointments/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to delete appointment');
+                }
+
+                showMessage('Appointment deleted successfully', 'success');
+                fetchAppointments();
+            } catch (error) {
+                console.error('Delete error:', error);
+                showMessage('Failed to delete appointment', 'error');
+            }
+        }
+    </script>
+</body>
+</html>

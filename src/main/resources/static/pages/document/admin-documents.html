@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Management - Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .document-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold text-indigo-700">
+                    Document Management
+                </h1>
+                <p class="text-gray-600 mt-2">Verify documents and manage access requests</p>
+            </div>
+            <button onclick="window.location.href='/pages/admin/dashboard.html'" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300">
+                ← Back to Dashboard
+            </button>
+        </header>
+
+        <div id="connectionStatus" class="mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-blue-100 text-blue-800">
+            Checking connection to Spring Boot server...
+        </div>
+
+        <div id="messageContainer" class="fixed top-4 right-4 z-50"></div>
+
+        <!-- Statistics -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-lg shadow-md p-4">
+                <div class="text-sm text-gray-600">Total Documents</div>
+                <div id="totalDocs" class="text-2xl font-bold text-indigo-700">0</div>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-4">
+                <div class="text-sm text-gray-600">Pending Verification</div>
+                <div id="pendingDocs" class="text-2xl font-bold text-yellow-600">0</div>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-4">
+                <div class="text-sm text-gray-600">Total Requests</div>
+                <div id="totalRequests" class="text-2xl font-bold text-indigo-700">0</div>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-4">
+                <div class="text-sm text-gray-600">Pending Requests</div>
+                <div id="pendingRequests" class="text-2xl font-bold text-orange-600">0</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-2 mb-6">
+            <button id="docsTab" class="flex-1 py-3 px-4 font-semibold rounded-lg transition duration-200 bg-indigo-600 text-white">
+                Document Verification
+            </button>
+            <button id="requestsTab" class="flex-1 py-3 px-4 font-semibold rounded-lg transition duration-200 bg-gray-200 text-gray-700 hover:bg-gray-300">
+                Access Requests
+            </button>
+        </div>
+
+        <!-- Documents View -->
+        <div id="docsView">
+            <div class="mb-4 flex gap-2">
+                <button onclick="filterDocuments('all')" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold transition duration-200">All</button>
+                <button onclick="filterDocuments('PENDING')" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 font-semibold transition duration-200">Pending</button>
+                <button onclick="filterDocuments('VERIFIED')" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 font-semibold transition duration-200">Verified</button>
+                <button onclick="filterDocuments('REJECTED')" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 font-semibold transition duration-200">Rejected</button>
+            </div>
+
+            <div id="documentsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Documents will be injected here -->
+            </div>
+
+            <div id="docsLoading" class="hidden text-center py-12">
+                <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full" role="status">
+                    <span class="sr-only">Loading...</span>
+                </div>
+                <p class="text-gray-500 mt-2">Loading documents...</p>
+            </div>
+
+            <div id="docsEmpty" class="hidden text-center py-12 bg-white rounded-xl shadow-md">
+                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                </svg>
+                <h3 class="mt-2 text-sm font-medium text-gray-900">No documents found</h3>
+            </div>
+        </div>
+
+        <!-- Requests View -->
+        <div id="requestsView" class="hidden">
+            <div class="mb-4 flex gap-2">
+                <button onclick="filterRequests('all')" class="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold transition duration-200">All</button>
+                <button onclick="filterRequests('PENDING')" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 font-semibold transition duration-200">Pending</button>
+                <button onclick="filterRequests('FORWARDED')" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 font-semibold transition duration-200">Forwarded</button>
+                <button onclick="filterRequests('SELLER_APPROVED')" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 font-semibold transition duration-200">Seller Approved</button>
+            </div>
+
+            <div id="requestsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Requests will be injected here -->
+            </div>
+
+            <div id="requestsLoading" class="hidden text-center py-12">
+                <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full" role="status">
+                    <span class="sr-only">Loading...</span>
+                </div>
+                <p class="text-gray-500 mt-2">Loading requests...</p>
+            </div>
+
+            <div id="requestsEmpty" class="hidden text-center py-12 bg-white rounded-xl shadow-md">
+                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <h3 class="mt-2 text-sm font-medium text-gray-900">No requests found</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Verify Document Modal -->
+    <div id="verifyModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800">Verify Document</h2>
+                <form id="verifyForm">
+                    <input type="hidden" id="verifyDocId">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Decision</label>
+                        <select id="verifyApproved" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                            <option value="true">Approve (Verify)</option>
+                            <option value="false">Reject</option>
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label for="verifyReason" class="block text-sm font-medium text-gray-700">Reason (optional for approval, required for rejection)</label>
+                        <textarea id="verifyReason" rows="3" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"></textarea>
+                    </div>
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" onclick="closeVerifyModal()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Cancel
+                        </button>
+                        <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Submit
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forward Request Modal -->
+    <div id="forwardModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800">Forward Request to Seller</h2>
+                <p class="mb-4 text-gray-600">This will notify the property owner to make a decision on this access request.</p>
+                <input type="hidden" id="forwardRequestId">
+                <div class="flex gap-3">
+                    <button type="button" onclick="closeForwardModal()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-200">
+                        Cancel
+                    </button>
+                    <button type="button" onclick="confirmForward()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                        Forward
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Finalize Request Modal -->
+    <div id="finalizeModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800">Finalize Request</h2>
+                <form id="finalizeForm">
+                    <input type="hidden" id="finalizeRequestId">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Final Decision</label>
+                        <select id="finalizeApproved" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                            <option value="true">Grant Access</option>
+                            <option value="false">Deny Access</option>
+                        </select>
+                    </div>
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" onclick="closeFinalizeModal()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Cancel
+                        </button>
+                        <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Finalize
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/shared/config.js"></script>
+    <script src="/js/shared/api.js"></script>
+    <script src="/js/shared/auth.js"></script>
+    <script>
+        // Immediately check authentication (synchronous)
+        if (!sessionStorage.getItem('currentUser')) {
+            console.error('No user in session storage, redirecting to login');
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not authenticated');
+        }
+
+        const currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+
+        if (!currentUser || currentUser.role !== 'ADMIN') {
+            console.error('User is not admin, role:', currentUser ? currentUser.role : 'NO USER');
+            alert('Access denied. Admin only.');
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not admin');
+        }
+
+        console.log('Admin authenticated:', currentUser.email);
+
+        // Use API_BASE_URL from config.js
+        let allDocuments = [];
+        let allRequests = [];
+        let currentDocFilter = 'all';
+        let currentReqFilter = 'all';
+
+        // Toast notification
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `p-4 rounded-lg shadow-lg text-white ${type === 'success' ? 'bg-green-500' : 'bg-red-500'} mb-2`;
+            toast.textContent = message;
+            document.getElementById('messageContainer').appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Check connection
+        async function checkConnection() {
+            const status = document.getElementById('connectionStatus');
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents`);
+                if (response.ok) {
+                    status.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-green-100 text-green-800';
+                    status.textContent = '✓ Connected to Spring Boot server';
+                } else {
+                    throw new Error('Server returned error');
+                }
+            } catch (error) {
+                status.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-red-100 text-red-800';
+                status.textContent = '✗ Cannot connect to Spring Boot server. Please start the server.';
+            }
+        }
+
+        // Tab switching
+        document.getElementById('docsTab').addEventListener('click', () => {
+            document.getElementById('docsTab').className = 'flex-1 py-3 px-4 font-semibold rounded-lg transition duration-200 bg-indigo-600 text-white';
+            document.getElementById('requestsTab').className = 'flex-1 py-3 px-4 font-semibold rounded-lg transition duration-200 bg-gray-200 text-gray-700 hover:bg-gray-300';
+            document.getElementById('docsView').classList.remove('hidden');
+            document.getElementById('requestsView').classList.add('hidden');
+        });
+
+        document.getElementById('requestsTab').addEventListener('click', () => {
+            document.getElementById('requestsTab').className = 'flex-1 py-3 px-4 font-semibold rounded-lg transition duration-200 bg-indigo-600 text-white';
+            document.getElementById('docsTab').className = 'flex-1 py-3 px-4 font-semibold rounded-lg transition duration-200 bg-gray-200 text-gray-700 hover:bg-gray-300';
+            document.getElementById('requestsView').classList.remove('hidden');
+            document.getElementById('docsView').classList.add('hidden');
+        });
+
+        // Load statistics
+        async function loadStats() {
+            try {
+                const [docsRes, reqsRes, pendingReqsRes] = await Promise.all([
+                    fetch(`${API_BASE_URL}/documents`),
+                    fetch(`${API_BASE_URL}/document-requests`),
+                    fetch(`${API_BASE_URL}/document-requests/pending`)
+                ]);
+
+                const docs = await docsRes.json();
+                const reqs = await reqsRes.json();
+                const pendingReqs = await pendingReqsRes.json();
+
+                document.getElementById('totalDocs').textContent = docs.length;
+                document.getElementById('pendingDocs').textContent = docs.filter(d => d.status === 'PENDING').length;
+                document.getElementById('totalRequests').textContent = reqs.length;
+                document.getElementById('pendingRequests').textContent = pendingReqs.length;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+
+        // Load documents
+        async function loadDocuments() {
+            const container = document.getElementById('documentsContainer');
+            const loading = document.getElementById('docsLoading');
+            const empty = document.getElementById('docsEmpty');
+
+            loading.classList.remove('hidden');
+            container.innerHTML = '';
+            empty.classList.add('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents`);
+                if (!response.ok) throw new Error('Failed to load documents');
+
+                allDocuments = await response.json();
+                loading.classList.add('hidden');
+
+                displayDocuments();
+            } catch (error) {
+                loading.classList.add('hidden');
+                showToast('Failed to load documents: ' + error.message, 'error');
+            }
+        }
+
+        // Filter documents
+        function filterDocuments(filter) {
+            currentDocFilter = filter;
+            displayDocuments();
+        }
+
+        // Display documents
+        function displayDocuments() {
+            const container = document.getElementById('documentsContainer');
+            const empty = document.getElementById('docsEmpty');
+            container.innerHTML = '';
+
+            let filtered = currentDocFilter === 'all' ? allDocuments : allDocuments.filter(d => d.status === currentDocFilter);
+
+            if (filtered.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+            filtered.forEach(doc => {
+                const card = createDocumentCard(doc);
+                container.appendChild(card);
+            });
+        }
+
+        // Create document card
+        function createDocumentCard(doc) {
+            const card = document.createElement('div');
+            card.className = 'document-card bg-white rounded-xl shadow-md p-5 transition-all duration-200';
+
+            const statusColors = {
+                'PENDING': 'bg-yellow-100 text-yellow-800',
+                'VERIFIED': 'bg-green-100 text-green-800',
+                'REJECTED': 'bg-red-100 text-red-800'
+            };
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex-1">
+                        <h3 class="font-bold text-lg text-gray-800 truncate">${doc.fileName}</h3>
+                        <p class="text-sm text-gray-500">Property ID: ${doc.propertyId}</p>
+                    </div>
+                    <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusColors[doc.status]}">
+                        ${doc.status}
+                    </span>
+                </div>
+
+                <div class="text-sm text-gray-600 mb-3">
+                    <p>Seller: ${doc.uploadedBy.fullName || doc.uploadedBy.email}</p>
+                    <p>Uploaded: ${new Date(doc.createdAt).toLocaleDateString()}</p>
+                </div>
+
+                ${doc.status === 'REJECTED' && doc.rejectionReason ? `
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-2 mb-3">
+                        <p class="text-xs text-red-700"><strong>Rejection:</strong> ${doc.rejectionReason}</p>
+                    </div>
+                ` : ''}
+
+                <div class="flex gap-2">
+                    <button onclick="downloadDocument(${doc.id})" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">
+                        Download
+                    </button>
+                    ${doc.status === 'PENDING' ? `
+                        <button onclick="openVerifyModal(${doc.id})" class="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">
+                            Verify
+                        </button>
+                    ` : ''}
+                </div>
+            `;
+
+            return card;
+        }
+
+        // Verify document modal
+        function openVerifyModal(id) {
+            document.getElementById('verifyDocId').value = id;
+            document.getElementById('verifyModal').classList.remove('hidden');
+        }
+
+        function closeVerifyModal() {
+            document.getElementById('verifyModal').classList.add('hidden');
+            document.getElementById('verifyForm').reset();
+        }
+
+        document.getElementById('verifyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const id = document.getElementById('verifyDocId').value;
+            const approved = document.getElementById('verifyApproved').value === 'true';
+            const reason = document.getElementById('verifyReason').value;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents/${id}/verify`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ approved, reason })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Verification failed');
+                }
+
+                showToast('Document verification completed');
+                closeVerifyModal();
+                loadDocuments();
+                loadStats();
+            } catch (error) {
+                showToast('Verification failed: ' + error.message, 'error');
+            }
+        });
+
+        // Load requests
+        async function loadRequests() {
+            const container = document.getElementById('requestsContainer');
+            const loading = document.getElementById('requestsLoading');
+            const empty = document.getElementById('requestsEmpty');
+
+            loading.classList.remove('hidden');
+            container.innerHTML = '';
+            empty.classList.add('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/document-requests`);
+                if (!response.ok) throw new Error('Failed to load requests');
+
+                allRequests = await response.json();
+                loading.classList.add('hidden');
+
+                displayRequests();
+            } catch (error) {
+                loading.classList.add('hidden');
+                showToast('Failed to load requests: ' + error.message, 'error');
+            }
+        }
+
+        // Filter requests
+        function filterRequests(filter) {
+            currentReqFilter = filter;
+            displayRequests();
+        }
+
+        // Display requests
+        function displayRequests() {
+            const container = document.getElementById('requestsContainer');
+            const empty = document.getElementById('requestsEmpty');
+            container.innerHTML = '';
+
+            let filtered = currentReqFilter === 'all' ? allRequests : allRequests.filter(r => r.status === currentReqFilter);
+
+            if (filtered.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+            filtered.forEach(req => {
+                const card = createRequestCard(req);
+                container.appendChild(card);
+            });
+        }
+
+        // Create request card
+        function createRequestCard(req) {
+            const card = document.createElement('div');
+            card.className = 'document-card bg-white rounded-xl shadow-md p-5 transition-all duration-200';
+
+            const statusColors = {
+                'PENDING': 'bg-yellow-100 text-yellow-800',
+                'FORWARDED': 'bg-blue-100 text-blue-800',
+                'SELLER_APPROVED': 'bg-green-100 text-green-800',
+                'SELLER_REJECTED': 'bg-red-100 text-red-800',
+                'ADMIN_APPROVED': 'bg-green-100 text-green-800',
+                'ADMIN_REJECTED': 'bg-red-100 text-red-800'
+            };
+
+            const statusText = {
+                'PENDING': 'Pending',
+                'FORWARDED': 'Forwarded',
+                'SELLER_APPROVED': 'Seller Approved',
+                'SELLER_REJECTED': 'Seller Rejected',
+                'ADMIN_APPROVED': 'Access Granted',
+                'ADMIN_REJECTED': 'Access Denied'
+            };
+
+            let actions = '';
+            if (req.status === 'PENDING') {
+                actions = `<button onclick="openForwardModal(${req.id})" class="w-full bg-blue-500 hover:bg-blue-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">Forward to Seller</button>`;
+            } else if (req.status === 'SELLER_APPROVED') {
+                actions = `<button onclick="openFinalizeModal(${req.id})" class="w-full bg-green-500 hover:bg-green-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">Finalize</button>`;
+            }
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex-1">
+                        <h3 class="font-bold text-lg text-gray-800 truncate">${req.document.fileName}</h3>
+                        <p class="text-sm text-gray-500">Property ID: ${req.document.propertyId}</p>
+                    </div>
+                    <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusColors[req.status]}">
+                        ${statusText[req.status]}
+                    </span>
+                </div>
+
+                <div class="text-sm text-gray-600 mb-3">
+                    <p>Buyer: ${req.buyer.fullName || req.buyer.email}</p>
+                    <p>Requested: ${new Date(req.createdAt).toLocaleDateString()}</p>
+                </div>
+
+                ${req.status === 'SELLER_REJECTED' && req.sellerDecisionReason ? `
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-2 mb-3">
+                        <p class="text-xs text-red-700"><strong>Rejection:</strong> ${req.sellerDecisionReason}</p>
+                    </div>
+                ` : ''}
+
+                ${actions}
+            `;
+
+            return card;
+        }
+
+        // Forward modal
+        function openForwardModal(id) {
+            document.getElementById('forwardRequestId').value = id;
+            document.getElementById('forwardModal').classList.remove('hidden');
+        }
+
+        function closeForwardModal() {
+            document.getElementById('forwardModal').classList.add('hidden');
+        }
+
+        async function confirmForward() {
+            const id = document.getElementById('forwardRequestId').value;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/document-requests/${id}/forward`, {
+                    method: 'POST'
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Forward failed');
+                }
+
+                showToast('Request forwarded to seller');
+                closeForwardModal();
+                loadRequests();
+                loadStats();
+            } catch (error) {
+                showToast('Forward failed: ' + error.message, 'error');
+            }
+        }
+
+        // Finalize modal
+        function openFinalizeModal(id) {
+            document.getElementById('finalizeRequestId').value = id;
+            document.getElementById('finalizeModal').classList.remove('hidden');
+        }
+
+        function closeFinalizeModal() {
+            document.getElementById('finalizeModal').classList.add('hidden');
+        }
+
+        document.getElementById('finalizeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const id = document.getElementById('finalizeRequestId').value;
+            const approved = document.getElementById('finalizeApproved').value === 'true';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/document-requests/${id}/finalize?email=${currentUser.email}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ approved })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Finalize failed');
+                }
+
+                showToast('Request finalized successfully');
+                closeFinalizeModal();
+                loadRequests();
+                loadStats();
+            } catch (error) {
+                showToast('Finalize failed: ' + error.message, 'error');
+            }
+        });
+
+        // Download document
+        async function downloadDocument(id) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/documents/${id}/download?email=${currentUser.email}`);
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Download failed');
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `document_${id}`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                showToast('Document downloaded successfully');
+            } catch (error) {
+                showToast('Download failed: ' + error.message, 'error');
+            }
+        }
+
+        // Initialize
+        checkConnection();
+        loadStats();
+        loadDocuments();
+        loadRequests();
+    </script>
+</body>
+</html>

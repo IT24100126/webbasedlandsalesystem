@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Land Listings - LandMarkt</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .listing-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Header and Controls -->
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold text-indigo-700">
+                    My Land Listings
+                </h1>
+                <p class="text-gray-600 mt-2">Manage your property listings</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="window.location.href='/pages/seller/dashboard.html'" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300">
+                    ← Back to Dashboard
+                </button>
+                <button id="addListingBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300 transform hover:scale-105">
+                    + Add New Listing
+                </button>
+            </div>
+        </header>
+
+        <!-- Connection Status Indicator (CRITICAL FOR DEBUGGING CORS) -->
+        <div id="connectionStatus" class="mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-blue-100 text-blue-800">
+            Checking connection to Spring Boot server...
+        </div>
+
+        <!-- Message/Toast Area -->
+        <div id="messageContainer" class="fixed top-4 right-4 z-50"></div>
+
+        <!-- Listing Container (Read Operation Target) -->
+        <div id="listingsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Listings will be injected here -->
+        </div>
+
+        <!-- Loading Spinner -->
+        <div id="loadingSpinner" class="hidden text-center py-12">
+            <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full" role="status">
+                <span class="sr-only">Loading...</span>
+            </div>
+            <p class="text-gray-500 mt-2">Fetching listings...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden text-center py-12 bg-white rounded-xl shadow-md">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-1 4h2a2 2 0 002-2v-4M7 19v-4a2 2 0 012-2h6a2 2 0 012 2v4M7 19h10"></path>
+            </svg>
+            <h3 class="mt-2 text-sm font-medium text-gray-900">No listings found</h3>
+            <p class="mt-1 text-sm text-gray-500">
+                Get started by creating a new property listing.
+            </p>
+        </div>
+
+    </div>
+
+    <!-- Modal for Create/Update Operations (C & U) -->
+    <div id="listingModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto z-50 transition-opacity duration-300">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl p-6 transform transition-all duration-300 scale-95 opacity-0" id="modalContent">
+                <h2 id="modalTitle" class="text-2xl font-bold mb-4 text-gray-800">Add New Listing</h2>
+                <form id="listingForm">
+                    <input type="hidden" id="listingId" name="id">
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Land Type -->
+                        <div class="mb-4">
+                            <label for="landType" class="block text-sm font-medium text-gray-700">Land Type</label>
+                            <input type="text" id="landType" name="landType" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border" placeholder="e.g., Residential, Commercial">
+                        </div>
+
+                        <!-- Price -->
+                        <div class="mb-4">
+                            <label for="price" class="block text-sm font-medium text-gray-700">Price (USD)</label>
+                            <input type="number" id="price" name="price" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border" min="1" step="0.01">
+                        </div>
+
+                        <!-- Size -->
+                        <div class="mb-4">
+                            <label for="size" class="block text-sm font-medium text-gray-700">Size</label>
+                            <input type="text" id="size" name="size" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border" placeholder="e.g., 20 Perches, 1500 sq ft">
+                        </div>
+
+                        <!-- Address/Location -->
+                        <div class="mb-4">
+                            <label for="address" class="block text-sm font-medium text-gray-700">Address/Location</label>
+                            <input type="text" id="address" name="address" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                        </div>
+
+                        <!-- Image URL -->
+                        <div class="mb-4">
+                            <label for="imageUrl" class="block text-sm font-medium text-gray-700">Image URL (Main Photo)</label>
+                            <input type="url" id="imageUrl" name="imageUrl" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border" placeholder="e.g., https://example.com/photo.jpg">
+                        </div>
+
+                        <!-- Document URL -->
+                        <div class="mb-4">
+                            <label for="documentUrl" class="block text-sm font-medium text-gray-700">Document URL (Floor Plan/Legal Doc)</label>
+                            <input type="url" id="documentUrl" name="documentUrl" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border" placeholder="e.g., https://example.com/floorplan.pdf">
+                        </div>
+                    </div>
+
+                    <!-- Location Link (Google Maps) -->
+                    <div class="mb-4">
+                        <label for="locationLink" class="block text-sm font-medium text-gray-700">Location Link (Google Maps)</label>
+                        <input type="url" id="locationLink" name="locationLink" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border" placeholder="e.g., https://maps.google.com/...">
+                    </div>
+
+                    <!-- Description -->
+                    <div class="mb-4">
+                        <label for="description" class="block text-sm font-medium text-gray-700">Description</label>
+                        <textarea id="description" name="description" rows="3" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border" placeholder="Describe the property..."></textarea>
+                    </div>
+
+                    <!-- Status (Only required for Edit) -->
+                    <div class="mb-6 hidden" id="statusField">
+                        <label for="status" class="block text-sm font-medium text-gray-700">Status</label>
+                        <select id="status" name="status" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                            <option value="pending_approval">Pending Approval</option>
+                            <option value="available">Available</option>
+                            <option value="sold">Sold</option>
+                            <option value="removed">Removed</option>
+                        </select>
+                    </div>
+
+                    <!-- Buttons -->
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" onclick="hideModal()" class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition duration-150">
+                            Cancel
+                        </button>
+                        <button type="submit" id="saveButton" class="px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition duration-150 shadow-md">
+                            Create Listing
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // CRITICAL: Ensure this matches your running Spring Boot port
+        const API_BASE_URL = 'http://localhost:8080';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchListings();
+            document.getElementById('addListingBtn').addEventListener('click', () => showModal());
+            document.getElementById('listingForm').addEventListener('submit', handleFormSubmit);
+        });
+
+        // Utility to display dynamic messages (to replace alert())
+        function showMessage(message, type = 'success') {
+            const container = document.getElementById('messageContainer');
+            const color = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+            const html = `
+                <div class="${color} text-white px-4 py-2 rounded-lg shadow-xl mb-3 transition-opacity duration-300" role="alert">
+                    ${message}
+                </div>
+            `;
+            const toast = document.createElement('div');
+            toast.innerHTML = html;
+            container.appendChild(toast);
+
+            // Automatically remove after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- MODAL/FORM LOGIC ---
+
+        function showModal(listing = null) {
+            const modal = document.getElementById('listingModal');
+            const modalContent = document.getElementById('modalContent');
+            const form = document.getElementById('listingForm');
+            const saveButton = document.getElementById('saveButton');
+            const modalTitle = document.getElementById('modalTitle');
+            const statusField = document.getElementById('statusField');
+
+            form.reset();
+            statusField.classList.add('hidden'); // Hide status field by default
+
+            if (listing) {
+                // Edit Mode (Update)
+                modalTitle.textContent = 'Edit Listing (ID: ' + listing.id + ')';
+                saveButton.textContent = 'Update Listing';
+                document.getElementById('listingId').value = listing.id;
+                document.getElementById('landType').value = listing.landType || '';
+                document.getElementById('price').value = listing.price;
+                document.getElementById('imageUrl').value = listing.imageUrl || '';
+                document.getElementById('documentUrl').value = listing.documentUrl || '';
+                document.getElementById('size').value = listing.size;
+                document.getElementById('address').value = listing.address;
+                document.getElementById('locationLink').value = listing.locationLink || '';
+                document.getElementById('description').value = listing.description || '';
+                document.getElementById('status').value = listing.status;
+                statusField.classList.remove('hidden'); // Show status field for editing
+            } else {
+                // Create Mode (Create)
+                modalTitle.textContent = 'Add New Listing';
+                saveButton.textContent = 'Create Listing';
+                document.getElementById('listingId').value = '';
+            }
+
+            modal.classList.remove('hidden');
+            // Trigger transition for modal content
+            setTimeout(() => {
+                modalContent.classList.remove('opacity-0', 'scale-95');
+                modalContent.classList.add('opacity-100', 'scale-100');
+            }, 10);
+        }
+
+        function hideModal() {
+            const modal = document.getElementById('listingModal');
+            const modalContent = document.getElementById('modalContent');
+
+            modalContent.classList.remove('opacity-100', 'scale-100');
+            modalContent.classList.add('opacity-0', 'scale-95');
+
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                document.getElementById('listingForm').reset();
+            }, 300); // Match transition duration
+        }
+
+        // --- CRUD OPERATIONS ---
+
+        // 1. READ Operation
+        async function fetchListings() {
+            const container = document.getElementById('listingsContainer');
+            const spinner = document.getElementById('loadingSpinner');
+            const emptyState = document.getElementById('emptyState');
+            const statusIndicator = document.getElementById('connectionStatus');
+
+            // Initializing status
+            statusIndicator.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-blue-100 text-blue-800';
+            statusIndicator.textContent = `Attempting to connect to backend at ${API_BASE_URL}...`;
+
+            container.innerHTML = '';
+            spinner.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            try {
+                // Endpoint: GET /api/listings/my
+                const response = await fetch(`${API_BASE_URL}/api/listings/my`);
+
+                if (!response.ok) {
+                    // Connection successful, but API returned an error status (e.g., 404, 500)
+                    statusIndicator.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-yellow-100 text-yellow-800';
+                    statusIndicator.textContent = `Connection successful, but API returned status: ${response.status}. Check Spring Boot logs for errors.`;
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const allListings = await response.json();
+
+                // *** FILTER: Filter out listings marked as 'removed' (soft delete) ***
+                const activeListings = allListings.filter(listing => listing.status !== 'removed');
+
+                // Success path
+                statusIndicator.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-green-100 text-green-800';
+                statusIndicator.textContent = `Successfully connected to Spring Boot API on ${API_BASE_URL}.`;
+
+                if (activeListings.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    showMessage("No active listings found in the database.", 'success');
+                } else {
+                    activeListings.forEach(listing => {
+                        container.innerHTML += createListingCard(listing);
+                    });
+                    showMessage("Listings loaded successfully.", 'success');
+                }
+            } catch (error) {
+                console.error('Fetch error:', error);
+
+                // Failure path (likely CORS or server is down)
+                statusIndicator.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-red-100 text-red-800';
+                statusIndicator.textContent = `Connection FAILED (CORS or Server Down). 1. Is Spring Boot running on ${API_BASE_URL}? 2. Is the WebConfig.java CORS file correctly implemented in your Java project?`;
+
+                showMessage('Failed to load listings. Please check console and server status.', 'error');
+            } finally {
+                spinner.classList.add('hidden');
+            }
+        }
+
+        // 2 & 3. CREATE (POST) / UPDATE (PUT) Handler
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+
+            const form = event.target;
+            const formData = new FormData(form);
+            const listing = Object.fromEntries(formData.entries());
+
+            // Convert price string to number for Spring Boot consistency
+            listing.price = parseFloat(listing.price);
+
+            // Ensure optional fields are null if empty strings
+            if (listing.imageUrl === "") listing.imageUrl = null;
+            if (listing.documentUrl === "") listing.documentUrl = null;
+            if (listing.locationLink === "") listing.locationLink = null;
+            if (listing.description === "") listing.description = null;
+
+            const isUpdate = !!listing.id;
+            const method = isUpdate ? 'PUT' : 'POST';
+            const url = isUpdate ? `${API_BASE_URL}/api/listings/${listing.id}` : `${API_BASE_URL}/api/listings`;
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(listing)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Failed to save listing. Status: ${response.status}`);
+                }
+
+                hideModal();
+                fetchListings(); // Refresh the list
+                const message = isUpdate ? 'Listing updated successfully!' : 'Listing created successfully!';
+                showMessage(message, 'success');
+
+            } catch (error) {
+                console.error('Save error:', error);
+                showMessage('An error occurred while saving the listing.', 'error');
+            }
+        }
+
+        // 4. DELETE Operation (Soft Delete)
+        async function handleDeleteListing(id) {
+            if (!confirm("Are you sure you want to mark this listing as 'removed'? (This is a soft delete)")) {
+                return;
+            }
+
+            try {
+                // Endpoint: DELETE /api/listings/{id}
+                const response = await fetch(`${API_BASE_URL}/api/listings/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Failed to delete listing. Status: ${response.status}`);
+                }
+
+                // Since the delete was successful, we refresh the list.
+                fetchListings();
+                showMessage("Listing successfully marked as 'removed'.", 'success');
+
+            } catch (error) {
+                console.error('Delete error:', error);
+                showMessage('An error occurred while removing the listing.', 'error');
+            }
+        }
+
+        // --- UI RENDERING ---
+
+        function createStatusBadge(status) {
+            let colorClass = '';
+            let displayText = status;
+            switch (status) {
+                case 'pending_approval':
+                    colorClass = 'bg-yellow-100 text-yellow-800';
+                    displayText = 'Pending Approval';
+                    break;
+                case 'available':
+                    colorClass = 'bg-green-100 text-green-800';
+                    displayText = 'Available';
+                    break;
+                case 'sold':
+                    colorClass = 'bg-red-100 text-red-800';
+                    displayText = 'Sold';
+                    break;
+                case 'removed':
+                    colorClass = 'bg-gray-100 text-gray-800';
+                    displayText = 'Removed';
+                    break;
+                default:
+                    colorClass = 'bg-blue-100 text-blue-800';
+            }
+            return `<span class="inline-flex items-center px-3 py-0.5 rounded-full text-sm font-medium ${colorClass}">${displayText}</span>`;
+        }
+
+        function createListingCard(listing) {
+            const isRemoved = listing.status === 'removed';
+            const opacityClass = isRemoved ? 'opacity-50' : 'opacity-100';
+
+            // Format price using Intl.NumberFormat for better readability
+            const formattedPrice = new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 0
+            }).format(listing.price);
+
+            // Determine image URL or use a placeholder
+            const imageUrl = listing.imageUrl || 'https://placehold.co/600x400/818CF8/FFFFFF?text=No+Image';
+
+            return `
+                <div class="listing-card bg-white p-6 rounded-xl shadow-lg transition duration-300 ${opacityClass}" data-id="${listing.id}">
+                    <!-- Property Image -->
+                    <img src="${imageUrl}"
+                         onerror="this.onerror=null; this.src='https://placehold.co/600x400/D1D5DB/4B5563?text=Image+Not+Found';"
+                         alt="Property listing photo"
+                         class="w-full h-48 object-cover rounded-lg mb-4 border border-gray-200">
+
+                    <div class="flex justify-between items-start mb-4">
+                        <h3 class="text-xl font-semibold text-gray-800">${listing.landType || 'N/A'}</h3>
+                        ${createStatusBadge(listing.status)}
+                    </div>
+
+                    <p class="text-3xl font-bold text-indigo-600 mb-4">${formattedPrice}</p>
+
+                    <dl class="space-y-1 text-sm text-gray-600">
+                        <div class="flex justify-between">
+                            <dt class="font-medium">Size:</dt>
+                            <dd>${listing.size}</dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="font-medium">Location:</dt>
+                            <dd class="truncate max-w-xs">${listing.address}</dd>
+                        </div>
+
+                        ${listing.description ? `
+                            <div class="border-t border-dashed mt-2 pt-2">
+                                <dt class="font-medium mb-1">Description:</dt>
+                                <dd class="text-xs text-gray-500">${listing.description.substring(0, 100)}${listing.description.length > 100 ? '...' : ''}</dd>
+                            </div>` : ''}
+
+                        <!-- Document Link (if present) -->
+                        ${listing.documentUrl ? `
+                            <div class="flex justify-between border-t border-dashed mt-2 pt-2">
+                                <dt class="font-medium text-indigo-600">Document:</dt>
+                                <dd>
+                                    <a href="${listing.documentUrl}" target="_blank" class="text-indigo-500 hover:text-indigo-700 transition duration-150 inline-flex items-center">
+                                        View Document
+                                        <svg class="ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                    </a>
+                                </dd>
+                            </div>` : ''}
+
+                        <!-- Location Link (if present) -->
+                        ${listing.locationLink ? `
+                            <div class="flex justify-between border-t border-dashed mt-2 pt-2">
+                                <dt class="font-medium text-green-600">Map:</dt>
+                                <dd>
+                                    <a href="${listing.locationLink}" target="_blank" class="text-green-500 hover:text-green-700 transition duration-150 inline-flex items-center">
+                                        View on Map
+                                        <svg class="ml-1 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                    </a>
+                                </dd>
+                            </div>` : ''}
+
+                        <div class="flex justify-between pt-2 border-t mt-2">
+                            <dt class="font-medium">ID:</dt>
+                            <dd class="font-mono text-xs">${listing.id}</dd>
+                        </div>
+                    </dl>
+
+                    <div class="mt-5 flex justify-end space-x-3">
+                        <button onclick='showModal(${JSON.stringify(listing).replace(/'/g, "&#39;")})'
+                                class="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition duration-150">
+                            Edit
+                        </button>
+                        ${!isRemoved ?
+                            `<button onclick="handleDeleteListing(${listing.id})"
+                                    class="text-sm font-medium text-red-600 hover:text-red-800 transition duration-150">
+                                Remove
+                            </button>` :
+                            `<span class="text-sm text-gray-500 italic">Listing removed</span>`}
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>

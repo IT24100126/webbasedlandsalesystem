@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Reviews - LandMarkt</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .review-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .star {
+            color: #d1d5db;
+            cursor: pointer;
+            font-size: 24px;
+        }
+        .star.filled {
+            color: #fbbf24;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold text-indigo-700">
+                    My Reviews
+                </h1>
+                <p class="text-gray-600 mt-2">Manage your property reviews</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="window.location.href='/pages/buyer/dashboard.html'" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300">
+                    ← Back to Dashboard
+                </button>
+                <button id="addReviewBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-300 transform hover:scale-105">
+                    + Write Review
+                </button>
+            </div>
+        </header>
+
+        <div id="connectionStatus" class="mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-blue-100 text-blue-800">
+            Checking connection to Spring Boot server...
+        </div>
+
+        <div id="messageContainer" class="fixed top-4 right-4 z-50"></div>
+
+        <div id="reviewsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Reviews will be injected here -->
+        </div>
+
+        <div id="loadingSpinner" class="hidden text-center py-12">
+            <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full" role="status">
+                <span class="sr-only">Loading...</span>
+            </div>
+            <p class="text-gray-500 mt-2">Fetching reviews...</p>
+        </div>
+
+        <div id="emptyState" class="hidden text-center py-12 bg-white rounded-xl shadow-md">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path>
+            </svg>
+            <h3 class="mt-2 text-sm font-medium text-gray-900">No reviews yet</h3>
+            <p class="mt-1 text-sm text-gray-500">Write your first review for a property.</p>
+        </div>
+    </div>
+
+    <!-- Create/Edit Review Modal -->
+    <div id="reviewModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto z-50 transition-opacity duration-300">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 transform transition-all duration-300 scale-95 opacity-0" id="reviewModalContent">
+                <h2 id="modalTitle" class="text-2xl font-bold mb-4 text-gray-800">Write Review</h2>
+                <form id="reviewForm">
+                    <input type="hidden" id="reviewId">
+
+                    <div class="mb-4">
+                        <label for="landListingId" class="block text-sm font-medium text-gray-700">Land Listing ID</label>
+                        <input type="number" id="landListingId" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border">
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Rating</label>
+                        <div id="starRating" class="flex gap-1">
+                            <span class="star" data-rating="1">★</span>
+                            <span class="star" data-rating="2">★</span>
+                            <span class="star" data-rating="3">★</span>
+                            <span class="star" data-rating="4">★</span>
+                            <span class="star" data-rating="5">★</span>
+                        </div>
+                        <input type="hidden" id="rating" required>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="comment" class="block text-sm font-medium text-gray-700">Comment</label>
+                        <textarea id="comment" rows="4" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 border"></textarea>
+                    </div>
+
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" id="cancelReview" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Cancel
+                        </button>
+                        <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            Submit
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/shared/config.js"></script>
+    <script src="/js/shared/api.js"></script>
+    <script src="/js/shared/auth.js"></script>
+    <script>
+        // Immediately check authentication (synchronous)
+        if (!sessionStorage.getItem('currentUser')) {
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not authenticated');
+        }
+
+        const currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+
+        if (!currentUser || currentUser.role !== 'BUYER') {
+            alert('Access denied. Buyer only.');
+            window.location.href = '/pages/user/login.html';
+            throw new Error('Not buyer');
+        }
+
+        // Use API_BASE_URL from config.js
+        let selectedRating = 0;
+        let editingReviewId = null;
+
+        // Toast notification
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `p-4 rounded-lg shadow-lg text-white ${type === 'success' ? 'bg-green-500' : 'bg-red-500'} mb-2`;
+            toast.textContent = message;
+            document.getElementById('messageContainer').appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // Check connection
+        async function checkConnection() {
+            const status = document.getElementById('connectionStatus');
+            try {
+                const response = await fetch(`${API_BASE_URL}/reviews`);
+                if (response.ok) {
+                    status.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-green-100 text-green-800';
+                    status.textContent = '✓ Connected to Spring Boot server';
+                } else {
+                    throw new Error('Server returned error');
+                }
+            } catch (error) {
+                status.className = 'mb-6 p-3 rounded-lg shadow-inner text-sm font-medium bg-red-100 text-red-800';
+                status.textContent = '✗ Cannot connect to Spring Boot server. Please start the server.';
+            }
+        }
+
+        // Star rating handler
+        document.querySelectorAll('.star').forEach(star => {
+            star.addEventListener('click', () => {
+                selectedRating = parseInt(star.dataset.rating);
+                document.getElementById('rating').value = selectedRating;
+                updateStars();
+            });
+        });
+
+        function updateStars() {
+            document.querySelectorAll('.star').forEach(star => {
+                if (parseInt(star.dataset.rating) <= selectedRating) {
+                    star.classList.add('filled');
+                } else {
+                    star.classList.remove('filled');
+                }
+            });
+        }
+
+        // Load reviews
+        async function loadReviews() {
+            const container = document.getElementById('reviewsContainer');
+            const loading = document.getElementById('loadingSpinner');
+            const empty = document.getElementById('emptyState');
+
+            loading.classList.remove('hidden');
+            container.innerHTML = '';
+            empty.classList.add('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/reviews/reviewer?email=${currentUser.email}`);
+                if (!response.ok) throw new Error('Failed to load reviews');
+
+                const reviews = await response.json();
+                loading.classList.add('hidden');
+
+                if (reviews.length === 0) {
+                    empty.classList.remove('hidden');
+                    return;
+                }
+
+                reviews.forEach(review => {
+                    const card = createReviewCard(review);
+                    container.appendChild(card);
+                });
+            } catch (error) {
+                loading.classList.add('hidden');
+                showToast('Failed to load reviews: ' + error.message, 'error');
+            }
+        }
+
+        // Create review card
+        function createReviewCard(review) {
+            const card = document.createElement('div');
+            card.className = 'review-card bg-white rounded-xl shadow-md p-5 transition-all duration-200';
+
+            const statusColors = {
+                'PENDING': 'bg-yellow-100 text-yellow-800',
+                'APPROVED': 'bg-green-100 text-green-800',
+                'REJECTED': 'bg-red-100 text-red-800',
+                'FLAGGED': 'bg-orange-100 text-orange-800'
+            };
+
+            const stars = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex-1">
+                        <h3 class="font-bold text-lg text-gray-800">Listing ID: ${review.landListing.id}</h3>
+                        <p class="text-yellow-500 text-lg">${stars}</p>
+                    </div>
+                    <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusColors[review.status]}">
+                        ${review.status}
+                    </span>
+                </div>
+
+                <div class="text-sm text-gray-600 mb-3">
+                    <p class="mb-2">${review.comment}</p>
+                    <p>Created: ${new Date(review.createdAt).toLocaleDateString()}</p>
+                </div>
+
+                ${review.status === 'REJECTED' && review.rejectionReason ? `
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-2 mb-3">
+                        <p class="text-xs text-red-700"><strong>Rejection Reason:</strong></p>
+                        <p class="text-xs text-red-600">${review.rejectionReason}</p>
+                    </div>
+                ` : ''}
+
+                ${review.status === 'PENDING' || review.status === 'REJECTED' ? `
+                    <div class="flex gap-2">
+                        <button onclick="editReview(${review.id}, ${review.landListing.id}, ${review.rating}, '${review.comment.replace(/'/g, "\\'")}')}" class="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">
+                            Edit
+                        </button>
+                        <button onclick="deleteReview(${review.id})" class="bg-red-500 hover:bg-red-600 text-white text-sm py-2 px-3 rounded-lg transition duration-200">
+                            Delete
+                        </button>
+                    </div>
+                ` : ''}
+            `;
+
+            return card;
+        }
+
+        // Modal handlers
+        document.getElementById('addReviewBtn').addEventListener('click', () => {
+            editingReviewId = null;
+            selectedRating = 0;
+            updateStars();
+            document.getElementById('modalTitle').textContent = 'Write Review';
+            document.getElementById('landListingId').disabled = false;
+            document.getElementById('reviewModal').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('reviewModalContent').classList.remove('scale-95', 'opacity-0');
+                document.getElementById('reviewModalContent').classList.add('scale-100', 'opacity-100');
+            }, 10);
+        });
+
+        document.getElementById('cancelReview').addEventListener('click', () => {
+            closeReviewModal();
+        });
+
+        function closeReviewModal() {
+            document.getElementById('reviewModalContent').classList.remove('scale-100', 'opacity-100');
+            document.getElementById('reviewModalContent').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                document.getElementById('reviewModal').classList.add('hidden');
+                document.getElementById('reviewForm').reset();
+                selectedRating = 0;
+                updateStars();
+            }, 300);
+        }
+
+        // Edit review
+        function editReview(id, listingId, rating, comment) {
+            editingReviewId = id;
+            selectedRating = rating;
+            document.getElementById('modalTitle').textContent = 'Edit Review';
+            document.getElementById('landListingId').value = listingId;
+            document.getElementById('landListingId').disabled = true;
+            document.getElementById('rating').value = rating;
+            document.getElementById('comment').value = comment;
+            updateStars();
+            document.getElementById('reviewModal').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('reviewModalContent').classList.remove('scale-95', 'opacity-0');
+                document.getElementById('reviewModalContent').classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        // Submit review
+        document.getElementById('reviewForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const data = {
+                landListingId: parseInt(document.getElementById('landListingId').value),
+                rating: selectedRating,
+                comment: document.getElementById('comment').value
+            };
+
+            if (selectedRating === 0) {
+                showToast('Please select a rating', 'error');
+                return;
+            }
+
+            try {
+                let response;
+                if (editingReviewId) {
+                    response = await fetch(`${API_BASE_URL}/reviews/${editingReviewId}?email=${currentUser.email}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ rating: data.rating, comment: data.comment })
+                    });
+                } else {
+                    response = await fetch(`${API_BASE_URL}/reviews?email=${currentUser.email}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                }
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Operation failed');
+                }
+
+                showToast(editingReviewId ? 'Review updated successfully' : 'Review submitted successfully');
+                closeReviewModal();
+                loadReviews();
+            } catch (error) {
+                showToast('Operation failed: ' + error.message, 'error');
+            }
+        });
+
+        // Delete review
+        async function deleteReview(id) {
+            if (!confirm('Are you sure you want to delete this review?')) return;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/reviews/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Delete failed');
+                }
+
+                showToast('Review deleted successfully');
+                loadReviews();
+            } catch (error) {
+                showToast('Delete failed: ' + error.message, 'error');
+            }
+        }
+
+        // Initialize
+        checkConnection();
+        loadReviews();
+    </script>
+</body>
+</html>
